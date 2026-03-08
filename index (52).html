@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Angry Quiz MEGA - Fall Damage Physics</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; overflow: hidden; background: url('https://i.postimg.cc/pLQhRkZd/Bez-nazvania-(Prezentacia)-(5).jpg') center/cover no-repeat fixed; }
+        
+        #game-canvas { display: block; width: 100%; height: 100vh; }
+        
+        /* Экраны меню */
+        #main-menu, #hero-select { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 300; 
+        }
+        #main-menu { background: url('https://i.postimg.cc/pLQhRkZd/Bez-nazvania-(Prezentacia)-(5).jpg') center/cover no-repeat; }
+
+        /* ===== ANGRY BIRDS ЦВЕТА ===== */
+        @keyframes starPop {
+            0%   { transform: scale(0) rotate(-20deg); opacity: 0; }
+            60%  { transform: scale(1.4) rotate(8deg);  opacity: 1; }
+            100% { transform: scale(1)   rotate(0deg);  opacity: 1; }
+        }
+        @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+
+        .star-anim { display: inline-block; opacity: 0; font-size: 64px; }
+        .star-anim.show { animation: starPop 0.5s cubic-bezier(0.175,0.885,0.32,1.275) forwards; }
+
+        /* AB-карточка — жёлтая с оранжевой рамкой */
+        .ab-card {
+            background: linear-gradient(160deg, #fff7c0 0%, #ffd93d 50%, #ffaa00 100%);
+            border: 4px solid #e05800;
+            border-radius: 28px;
+            box-shadow: 0 6px 0 #a03500, 0 12px 40px rgba(0,0,0,0.45),
+                        inset 0 2px 0 rgba(255,255,255,0.6);
+        }
+
+        /* AB-кнопка */
+        .ab-btn {
+            background: linear-gradient(180deg, #ffe234 0%, #f5a000 100%);
+            border: 3px solid #c05000;
+            border-radius: 50px;
+            box-shadow: 0 5px 0 #8b3500, 0 8px 20px rgba(0,0,0,0.3);
+            color: #6b2000; font-weight: 900; font-size: 22px;
+            padding: 14px 40px; cursor: pointer;
+            transition: 0.12s;
+            text-shadow: 1px 1px 0 rgba(255,255,255,0.5);
+            letter-spacing: 1px;
+        }
+        .ab-btn:hover { background: linear-gradient(180deg, #fff060 0%, #ffb800 100%); transform: translateY(-2px); box-shadow: 0 7px 0 #8b3500, 0 12px 24px rgba(0,0,0,0.3); }
+        .ab-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #8b3500; }
+        .ab-btn.red {
+            background: linear-gradient(180deg, #ff6b35 0%, #d42000 100%);
+            border-color: #8b0000; color: #fff;
+            box-shadow: 0 5px 0 #5a0000, 0 8px 20px rgba(0,0,0,0.3);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.4);
+        }
+        .ab-btn.red:hover { background: linear-gradient(180deg, #ff8855 0%, #e83000 100%); }
+        .ab-btn.green {
+            background: linear-gradient(180deg, #80ee44 0%, #3aaa00 100%);
+            border-color: #1a6600; color: #fff;
+            box-shadow: 0 5px 0 #0d4400, 0 8px 20px rgba(0,0,0,0.3);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.4);
+        }
+        .ab-btn.green:hover { background: linear-gradient(180deg, #a0ff60 0%, #55cc00 100%); }
+
+        /* Совместимость — neon-btn → ab-btn */
+        .neon-btn {
+            background: linear-gradient(180deg, #ffe234 0%, #f5a000 100%);
+            border: 3px solid #c05000;
+            border-radius: 50px;
+            box-shadow: 0 5px 0 #8b3500, 0 8px 20px rgba(0,0,0,0.3);
+            color: #6b2000; font-weight: 900; font-size: 22px;
+            padding: 14px 40px; cursor: pointer;
+            transition: 0.12s;
+            text-shadow: 1px 1px 0 rgba(255,255,255,0.5);
+            letter-spacing: 1px;
+        }
+        .neon-btn:hover { background: linear-gradient(180deg, #fff060 0%, #ffb800 100%); transform: translateY(-2px); box-shadow: 0 7px 0 #8b3500; }
+        .neon-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #8b3500; }
+        .neon-btn.green {
+            background: linear-gradient(180deg, #80ee44 0%, #3aaa00 100%);
+            border-color: #1a6600; color: #fff;
+            box-shadow: 0 5px 0 #0d4400, 0 8px 20px rgba(0,0,0,0.3);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.4);
+        }
+        .neon-btn.green:hover { background: linear-gradient(180deg, #a0ff60 0%, #55cc00 100%); }
+
+        /* ===== ГЛАВНЫЙ ЭКРАН ===== */
+        #main-menu { background: url('https://i.postimg.cc/pLQhRkZd/Bez-nazvania-(Prezentacia)-(5).jpg') center/cover no-repeat; }
+
+        /* ===== ЭКРАН ПРАВИЛ ===== */
+        #how-to-screen {
+            background: url('https://i.postimg.cc/pLQhRkZd/Bez-nazvania-(Prezentacia)-(5).jpg') center/cover no-repeat;
+        }
+        .howto-card {
+            padding: 36px 44px; max-width: 580px; width: 90%; text-align: center;
+            background: linear-gradient(160deg, #fff7c0 0%, #ffd93d 70%, #ffaa00 100%);
+            border: 4px solid #e05800;
+            border-radius: 28px;
+            box-shadow: 0 6px 0 #a03500, 0 16px 50px rgba(0,0,0,0.5);
+        }
+        .howto-card h2 { font-size: 32px; font-weight: 900; margin-bottom: 18px; color: #6b2000; text-shadow: 1px 1px 0 rgba(255,255,255,0.5); }
+        .howto-step {
+            display: flex; align-items: center; gap: 14px;
+            background: rgba(255,255,255,0.45); border-radius: 14px;
+            padding: 10px 14px; margin: 8px 0; text-align: left;
+            border: 2px solid rgba(224,88,0,0.3);
+        }
+        .howto-step .icon { font-size: 28px; flex-shrink: 0; }
+        .howto-step p { font-size: 16px; color: #5a1a00; font-weight: 700; line-height: 1.4; }
+
+        /* ===== ВЫБОР ГЕРОЯ ===== */
+        #hero-select { background: url('https://i.postimg.cc/pLQhRkZd/Bez-nazvania-(Prezentacia)-(5).jpg') center/cover no-repeat; }
+        #hero-select h1 { font-size: 46px; margin-bottom: 30px; font-weight: 900; color: #fff; text-shadow: 3px 3px 0 #c05000, 0 0 30px rgba(255,160,0,0.8); }
+        .hero-card-new {
+            padding: 22px 28px; text-align: center; cursor: pointer;
+            transition: 0.2s; min-width: 170px;
+            background: linear-gradient(160deg, #fff7c0 0%, #ffd93d 60%, #ffaa00 100%);
+            border: 4px solid #e05800;
+            border-radius: 24px;
+            box-shadow: 0 6px 0 #a03500, 0 10px 30px rgba(0,0,0,0.35);
+        }
+        .hero-card-new:hover { transform: translateY(-8px) scale(1.04); box-shadow: 0 12px 0 #a03500, 0 18px 40px rgba(0,0,0,0.4); }
+        .hero-card-new.selected { border-color: #ff3300; box-shadow: 0 6px 0 #880000, 0 0 30px rgba(255,80,0,0.8) !important; transform: translateY(-6px) scale(1.04); }
+        .hero-card-new img { width: 120px; height: 120px; object-fit: contain; filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.4)); }
+        .hero-card-new .hname { font-size: 22px; font-weight: 900; color: #6b2000; margin-top: 10px; text-shadow: 1px 1px 0 rgba(255,255,255,0.5); }
+        .hero-card-new .hdesc { font-size: 13px; color: #8b3a00; margin-top: 5px; font-weight: 700; }
+
+        /* ===== ИГРОВОЙ UI ===== */
+        #game-ui {
+            position: absolute; top: 0; left: 0; width: 100%;
+            pointer-events: none; z-index: 50; display: none;
+            padding: 12px 18px; align-items: center; gap: 12px;
+        }
+        .ui-box {
+            background: linear-gradient(180deg, #fff9e6 0%, #ffd966 100%);
+            border: 3px solid #e05800;
+            box-shadow: 0 4px 0 #a03500, 0 6px 16px rgba(0,0,0,0.3);
+            color: #7a2e00; padding: 7px 20px; border-radius: 22px;
+            font-size: 22px; font-weight: 900;
+            text-shadow: 1px 1px 0 rgba(255,255,255,0.6);
+            white-space: nowrap; pointer-events: auto;
+        }
+
+        /* ===== ШКАЛА ВОПРОСОВ ===== */
+        #question-progress-wrapper {
+            position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+            z-index: 50; display: none; pointer-events: none;
+        }
+        #question-progress-container {
+            width: 380px; height: 34px;
+            background: rgba(0,0,0,0.3); border-radius: 30px;
+            border: 3px solid #e05800;
+            box-shadow: 0 4px 0 #a03500, inset 0 2px 6px rgba(0,0,0,0.3);
+            overflow: hidden; position: relative;
+        }
+        #question-progress-fill {
+            height: 100%; width: 0%;
+            background: linear-gradient(90deg, #ffe234, #f5a000, #e05800);
+            box-shadow: 0 0 10px rgba(240,140,0,0.7);
+            transition: width 0.4s ease-out; border-radius: 30px;
+        }
+        #question-progress-label {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 14px; font-weight: 900; color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8); letter-spacing: 1px;
+        }
+
+        /* ===== МОДАЛ ВОПРОСА ===== */
+        #question-modal {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.8);
+            width: 520px; text-align: center; z-index: 1000; opacity: 0; pointer-events: none;
+            transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); padding: 36px 40px 16px; overflow: hidden;
+            background: linear-gradient(160deg, #fff7c0 0%, #ffd93d 60%, #ffaa00 100%);
+            border: 4px solid #e05800;
+            border-radius: 28px;
+            box-shadow: 0 8px 0 #a03500, 0 16px 50px rgba(0,0,0,0.5);
+        }
+        #question-modal.show { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
+        #q-text { margin-bottom: 20px; font-size: 26px; font-weight: 900; color: #6b2000; text-shadow: 1px 1px 0 rgba(255,255,255,0.5); }
+        .answer-btn {
+            display: block; width: 100%; padding: 13px; margin: 8px 0; cursor: pointer;
+            background: linear-gradient(180deg, #fff9e6 0%, #ffe090 100%);
+            border: 3px solid #e05800; border-radius: 18px;
+            font-size: 18px; font-weight: 900; color: #7a2e00;
+            transition: 0.12s;
+            box-shadow: 0 4px 0 #a03500;
+            text-shadow: 1px 1px 0 rgba(255,255,255,0.5);
+        }
+        .answer-btn:hover { background: linear-gradient(180deg, #ffe234 0%, #f5a000 100%); transform: translateY(-2px); box-shadow: 0 6px 0 #a03500; }
+        .answer-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #a03500; }
+        #timer-bar-container { display: none; }
+        #timer-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg,#ff3300,#ff8800); transition: width 0.1s linear, background 0.3s; }
+
+        /* ===== ФИНАЛЬНЫЙ ЭКРАН ===== */
+        #final-screen {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            z-index: 1500; display: none; text-align: center;
+            padding: 44px 50px;
+            background: linear-gradient(160deg, #fff7c0 0%, #ffd93d 60%, #ffaa00 100%);
+            border: 4px solid #e05800;
+            border-radius: 28px;
+            box-shadow: 0 8px 0 #a03500, 0 20px 60px rgba(0,0,0,0.5);
+            min-width: 440px;
+        }
+        #final-screen h2 { font-size: 36px; font-weight: 900; color: #6b2000; margin-bottom: 6px; text-shadow: 1px 1px 0 rgba(255,255,255,0.5); }
+        .final-stars { font-size: 64px; letter-spacing: 6px; margin: 12px 0; display: flex; justify-content: center; gap: 6px; }
+        .final-stat { font-size: 20px; font-weight: 700; color: #7a2e00; margin: 6px 0; }
+        .final-stat b { color: #d42000; text-shadow: 1px 1px 0 rgba(255,255,255,0.4); }
+
+        /* Шкала загрузки */
+        #loading-bar { background: linear-gradient(90deg, #ffe234, #f5a000, #e05800) !important; box-shadow: 0 0 14px rgba(240,140,0,0.9) !important; }
+
+        /* Hero preview на главном экране */
+        .hero-preview {
+            width: 90px; height: 90px; border-radius: 50%;
+            border: 3px solid #e05800;
+            box-shadow: 0 4px 0 #a03500, 0 6px 16px rgba(0,0,0,0.3);
+            object-fit: cover; background: rgba(255,200,0,0.2);
+        }
+
+        /* Устаревшие стили для совместимости */
+        .glass { background: linear-gradient(160deg,#fff7c0,#ffd93d,#ffaa00); border: 4px solid #e05800; border-radius: 24px; box-shadow: 0 6px 0 #a03500, 0 12px 40px rgba(0,0,0,0.4); }
+        .neon-text { color: #6b2000; text-shadow: 2px 2px 0 rgba(255,255,255,0.5), 0 0 20px rgba(255,160,0,0.6); }
+    </style>
+</head>
+<body>
+
+<!-- ГЛАВНЫЙ ЭКРАН -->
+<div id="main-menu">
+    <!-- Название сверху -->
+    <div style="position:absolute;top:70px;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;">
+        <div style="font-size:68px;font-weight:900;color:#ffe234;letter-spacing:3px;line-height:1;
+            text-shadow:4px 4px 0 #c05000, 7px 7px 0 #7a2e00, 0 0 50px rgba(255,180,0,0.7);">
+            ЛЕТИ И УЧИСЬ!
+        </div>
+        <div style="font-size:22px;letter-spacing:8px;font-weight:900;color:#ff6b00;
+            text-shadow:2px 2px 0 #7a2e00;margin-top:8px;">
+            QUIZ EDITION
+        </div>
+    </div>
+
+    <!-- Шкала загрузки с Рэдом -->
+    <div style="position:absolute;top:55%;left:50%;transform:translate(-50%,-50%);width:60%;min-width:400px;max-width:700px;">
+        <!-- Рэд над шкалой -->
+        <img id="flying-red"
+            src="https://i.postimg.cc/5N9yZjzY/%D0%94%D0%B8%D0%B7%D0%B0%D0%B9%D0%BD_%D0%B1%D0%B5%D0%B7_%D0%BD%D0%B0%D0%B7%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F_(72).png"
+            style="position:absolute;width:74px;height:74px;object-fit:contain;
+            top:-86px;left:0%;transform:translateX(-50%);
+            filter:drop-shadow(2px 4px 6px rgba(0,0,0,0.5));
+            transition:left 0.1s linear;" alt="Red">
+        <!-- Шкала — AB стиль -->
+        <div style="height:22px;border-radius:30px;background:rgba(0,0,0,0.35);overflow:hidden;
+            border:3px solid #e05800;box-shadow:0 4px 0 #7a2e00,inset 0 2px 6px rgba(0,0,0,0.3);">
+            <div id="loading-bar" style="height:100%;width:0%;border-radius:30px;
+                background:linear-gradient(90deg,#ffe234,#f5a000,#e05800);
+                box-shadow:0 0 14px rgba(240,140,0,0.9);
+                transition:width 0.1s linear;"></div>
+        </div>
+    </div>
+
+    <!-- Текст загрузки -->
+    <div id="loading-text" style="position:absolute;top:calc(55% + 32px);left:50%;transform:translateX(-50%);
+        font-size:18px;font-weight:900;color:#ffe234;letter-spacing:2px;white-space:nowrap;
+        text-shadow:2px 2px 0 #8b3500;">
+        Подготовка к уроку...
+    </div>
+</div>
+
+<!-- ПРАВИЛА -->
+<div id="how-to-screen" style="position:absolute;top:0;left:0;width:100%;height:100%;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:300;">
+    <div class="howto-card glass">
+        <h2 class="neon-text">🎮 Как играть</h2>
+        <div class="howto-step"><div class="icon">✏️</div><p>Ответь на вопрос — выбери правильный вариант ответа</p></div>
+        <div class="howto-step"><div class="icon">🏹</div><p>Потяни птицу на рогатке и отпусти — она полетит в свиней!</p></div>
+        <div class="howto-step"><div class="icon">💡</div><p>Правильный ответ = сильный бросок, неправильный = слабый</p></div>
+        <div class="howto-step"><div class="icon">⚡</div><p>Кликни во время полёта — активируй особую способность птицы</p></div>
+        <div class="howto-step"><div class="icon">📊</div><p>Игра длится пока не закончатся все вопросы — смотри шкалу!</p></div>
+        <button class="neon-btn" style="margin-top:20px;" onclick="hideHowTo()">← Назад</button>
+    </div>
+</div>
+
+<!-- ВЫБОР ГЕРОЯ -->
+<div id="hero-select" style="position:absolute;top:0;left:0;width:100%;height:100%;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:300;">
+    <button class="neon-btn green" onclick="showHowTo()" style="position:absolute;top:20px;right:20px;font-size:16px;padding:10px 22px;">❓ Правила</button>
+    <h1 class="neon-text" style="font-size:42px;margin-bottom:28px;font-weight:900;">🐦 ВЫБЕРИ ГЕРОЯ</h1>
+    <div id="heroes-container" style="display:flex;gap:24px;flex-wrap:wrap;justify-content:center;"></div>
+</div>
+
+<canvas id="game-canvas"></canvas>
+
+<!-- HUD -->
+<div id="game-ui">
+    <div class="ui-box">⭐ <span id="score-text">0</span></div>
+    <div class="ui-box" id="q-counter-box">❓ 0 / 0</div>
+    <button id="sound-btn" onclick="toggleSound()" style="
+        margin-left:auto; pointer-events:auto;
+        background:linear-gradient(180deg,#fff9e6,#ffd966);
+        border:3px solid #e05800; border-radius:50%; width:46px; height:46px;
+        font-size:22px; cursor:pointer; line-height:1;
+        box-shadow:0 4px 0 #a03500;
+        transition:0.12s;" title="Вкл/выкл звук">🔊</button>
+</div>
+
+<!-- ШКАЛА ВОПРОСОВ -->
+<div id="question-progress-wrapper">
+    <div id="question-progress-container">
+        <div id="question-progress-fill"></div>
+        <div id="question-progress-label">Вопрос 0 из 0</div>
+    </div>
+</div>
+
+<!-- МОДАЛ ВОПРОСА -->
+<div id="question-modal">
+    <h2 id="q-text">Вопрос</h2>
+    <div id="answers-container"></div>
+    <div id="timer-bar-container"><div id="timer-bar-fill"></div></div>
+</div>
+
+<!-- ФИНАЛЬНЫЙ ЭКРАН -->
+<div id="final-screen">
+    <h2 class="neon-text">🎉 ИГРА ОКОНЧЕНА!</h2>
+    <div class="final-stars">
+        <span class="star-anim" id="star1">⭐</span>
+        <span class="star-anim" id="star2">⭐</span>
+        <span class="star-anim" id="star3">⭐</span>
+    </div>
+    <div class="final-stat">Очки: <b id="final-score">0</b></div>
+    <div class="final-stat">Правильных: <b id="final-correct">0</b> из <b id="final-total">0</b></div>
+    <div class="final-stat">Результат: <b id="final-pct">0%</b></div>
+    <div style="display:flex;gap:14px;justify-content:center;margin-top:24px;">
+        <button class="neon-btn" onclick="restartGame()">🔄 Ещё раз</button>
+        <button class="neon-btn green" onclick="backToMenu()">🏠 Меню</button>
+    </div>
+</div>
+
+<script>
+// ============================================
+// 🔊 ЗВУКОВОЙ ДВИЖОК (Web Audio API)
+// ============================================
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+
+function getAudio() {
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+}
+
+let soundEnabled = true;
+
+function toggleSound() {
+    soundEnabled = !soundEnabled;
+    document.getElementById('sound-btn').textContent = soundEnabled ? '🔊' : '🔇';
+    document.getElementById('sound-btn').style.opacity = soundEnabled ? '1' : '0.6';
+}
+
+function playSound(type) {
+    try {
+        if (!soundEnabled) return;
+        const ctx = getAudio();
+        const now = ctx.currentTime;
+
+        if (type === 'launch') {
+            // Свист при запуске птицы — нарастающий вверх
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(200, now);
+            osc.frequency.exponentialRampToValueAtTime(800, now + 0.25);
+            gain.gain.setValueAtTime(0.4, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            osc.start(now); osc.stop(now + 0.35);
+
+        } else if (type === 'hit_block') {
+            // Удар по ящику — глухой стук
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(120, now);
+            osc.frequency.exponentialRampToValueAtTime(40, now + 0.15);
+            gain.gain.setValueAtTime(0.5, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.start(now); osc.stop(now + 0.18);
+
+        } else if (type === 'hit_enemy') {
+            // Удар по свинье — писк + стук
+            [180, 220].forEach((freq, i) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(freq, now + i * 0.04);
+                osc.frequency.exponentialRampToValueAtTime(80, now + 0.2);
+                gain.gain.setValueAtTime(0.25, now + i * 0.04);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                osc.start(now + i * 0.04); osc.stop(now + 0.25);
+            });
+
+        } else if (type === 'kill_enemy') {
+            // Свинья уничтожена — смешной звук падения + хрюк
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(400, now);
+            osc.frequency.exponentialRampToValueAtTime(60, now + 0.4);
+            gain.gain.setValueAtTime(0.5, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+            osc.start(now); osc.stop(now + 0.45);
+            // Дополнительный "хрюк"
+            const osc2 = ctx.createOscillator();
+            const gain2 = ctx.createGain();
+            osc2.connect(gain2); gain2.connect(ctx.destination);
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(250, now + 0.1);
+            osc2.frequency.setValueAtTime(180, now + 0.2);
+            osc2.frequency.setValueAtTime(220, now + 0.3);
+            gain2.gain.setValueAtTime(0.3, now + 0.1);
+            gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+            osc2.start(now + 0.1); osc2.stop(now + 0.5);
+
+        } else if (type === 'correct') {
+            // Правильный ответ — радостная мелодия
+            [523, 659, 784, 1047].forEach((freq, i) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now + i * 0.1);
+                gain.gain.setValueAtTime(0.35, now + i * 0.1);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.15);
+                osc.start(now + i * 0.1); osc.stop(now + i * 0.1 + 0.18);
+            });
+
+        } else if (type === 'wrong') {
+            // Неправильный ответ — грустный звук
+            [300, 220].forEach((freq, i) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(freq, now + i * 0.15);
+                gain.gain.setValueAtTime(0.3, now + i * 0.15);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.15 + 0.2);
+                osc.start(now + i * 0.15); osc.stop(now + i * 0.15 + 0.22);
+            });
+
+        } else if (type === 'ability') {
+            // Способность героя — энергетический звук
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(300, now);
+            osc.frequency.exponentialRampToValueAtTime(1200, now + 0.15);
+            osc.frequency.exponentialRampToValueAtTime(600, now + 0.3);
+            gain.gain.setValueAtTime(0.4, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            osc.start(now); osc.stop(now + 0.35);
+
+        } else if (type === 'win') {
+            // Победа — торжественный аккорд
+            [523, 659, 784, 1047, 1319].forEach((freq, i) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now + i * 0.07);
+                gain.gain.setValueAtTime(0.25, now + i * 0.07);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.6);
+                osc.start(now + i * 0.07); osc.stop(now + i * 0.07 + 0.7);
+            });
+
+        } else if (type === 'sling_pull') {
+            // Натяжение рогатки — короткий скрип
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(80, now);
+            osc.frequency.linearRampToValueAtTime(120, now + 0.06);
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+            osc.start(now); osc.stop(now + 0.08);
+        }
+    } catch(e) {}
+}
+// ============================================
+// ВОПРОСЫ (УЧИТЕЛЬ РЕДАКТИРУЕТ ЭТОТ БЛОК)
+// ============================================
+const QUESTIONS = [
+    { text: 'Сколько будет 3 + 4?', options: ['7','6','8'], answer: '7' },
+    { text: 'Столица России?', options: ['Москва','Париж','Лондон'], answer: 'Москва' },
+    { text: 'Сколько будет 6 × 7?', options: ['42','48','36'], answer: '42' },
+    { text: 'Какой цвет получится смешав синий и жёлтый?', options: ['Зелёный','Оранжевый','Фиолетовый'], answer: 'Зелёный' },
+    { text: 'Сколько будет 15 − 8?', options: ['7','6','9'], answer: '7' },
+    { text: 'Как называется самая большая планета?', options: ['Юпитер','Сатурн','Нептун'], answer: 'Юпитер' },
+    { text: 'Сколько будет 9 × 9?', options: ['81','72','64'], answer: '81' },
+    { text: 'Сколько сторон у шестиугольника?', options: ['6','5','8'], answer: '6' },
+    { text: 'В каком году началась Вторая мировая война?', options: ['1939','1941','1945'], answer: '1939' },
+    { text: 'Сколько будет 100 ÷ 4?', options: ['25','20','30'], answer: '25' },
+];
+
+// ============================================
+// ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ИГРЫ
+// ============================================
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const GRAVITY = 0.5;
+const GROUND_Y = Math.floor(canvas.height * 0.88);
+
+let gameState = 'MENU';
+let currentLevel = 1;
+let currentHero = 'chuck';
+let score = 0;
+let isWrongAnswer = false;
+let questionTimerInterval;
+let questionIndex = 0;       // текущий вопрос
+let correctAnswers = 0;      // счётчик правильных ответов
+
+let gameProgress = { levelStars: {} };
+try { const saved = localStorage.getItem('angryQuizSave'); if (saved) gameProgress = JSON.parse(saved); } catch(e) {}
+function saveProgress() { try { localStorage.setItem('angryQuizSave', JSON.stringify(gameProgress)); } catch(e) {} }
+
+let targets = [];
+let particles = [];
+let fragments = [];     // осколки от сломанных ящиков
+let wiggleTime = 0;     // время тряски башни после удара
+let glowBlock = null;   // подсвеченный блок после удара
+let glowTimer = 0;
+let windTrail = [];     // ветровой след за птицей
+let floatingTexts = []; // всплывающие очки
+let bird = { x: 0, y: 0, vx: 0, vy: 0, radius: 55, visible: false, abilityUsed: false, hitTargets: [] };
+let slingPos = { x: 250, y: GROUND_Y - 175 };
+let mouse = { x: 0, y: 0, isDown: false };
+
+const images = {
+    slingshot: new Image(), crate: new Image(),
+    enemyFull: new Image(), enemyHit: new Image(), enemyLast: new Image(),
+    enemy1: new Image(), enemy2: new Image(),
+    heroChuck: new Image(), heroBomb: new Image(), heroRed: new Image(),
+    bg1: new Image(), bg2: new Image(), bg3: new Image()
+};
+images.slingshot.src = 'https://i.postimg.cc/g0sc7syQ/Dizajn-bez-nazvania-(61).png';
+images.crate.src = 'https://i.postimg.cc/DZKm5pqC/Dizajn-bez-nazvania-(65).png';
+images.enemyFull.src = 'https://i.postimg.cc/kXHSsnbm/Airbrush_IMAGE_ENHANCER_1772389270239_1772389270239.png';
+images.enemyHit.src  = 'https://i.postimg.cc/dt3dG7LK/Airbrush_IMAGE_ENHANCER_1772389342939_1772389342939.png';
+images.enemyLast.src = 'https://i.postimg.cc/NfnXDgHq/Airbrush_IMAGE_ENHANCER_1772389393648_1772389393648.png';
+images.enemy1.src = 'https://i.postimg.cc/dVz8pxG0/image-edited-free-(carve-photos)-(42).png';
+images.enemy2.src = 'https://i.postimg.cc/YCttz1X1/image-edited-free-(carve-photos)-(44).png';
+images.heroChuck.src = 'https://i.postimg.cc/CLM5Wd8n/%D0%94%D0%B8%D0%B7%D0%B0%D0%B9%D0%BD_%D0%B1%D0%B5%D0%B7_%D0%BD%D0%B0%D0%B7%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F_(70).png';
+images.heroBomb.src  = 'https://i.postimg.cc/qBxgb2Nz/%D0%94%D0%B8%D0%B7%D0%B0%D0%B9%D0%BD_%D0%B1%D0%B5%D0%B7_%D0%BD%D0%B0%D0%B7%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F_(71).png';
+images.heroRed.src   = 'https://i.postimg.cc/5N9yZjzY/%D0%94%D0%B8%D0%B7%D0%B0%D0%B9%D0%BD_%D0%B1%D0%B5%D0%B7_%D0%BD%D0%B0%D0%B7%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F_(72).png';
+images.bg1.src = 'https://i.postimg.cc/pLQhRkZd/Bez-nazvania-(Prezentacia)-(5).jpg';
+images.bg2.src = 'https://i.postimg.cc/3N8GS17P/%D0%91%D0%B5%D0%B7_%D0%BD%D0%B0%D0%B7%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F_(%D0%9F%D1%80%D0%B5%D0%B7%D0%B5%D0%BD%D1%82%D0%B0%D1%86%D0%B8%D1%8F)_(3).jpg';
+images.bg3.src = 'https://i.postimg.cc/d35yzCtf/%D0%91%D0%B5%D0%B7_%D0%BD%D0%B0%D0%B7%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F_(%D0%9F%D1%80%D0%B5%D0%B7%D0%B5%D0%BD%D1%82%D0%B0%D1%86%D0%B8%D1%8F)_(4).jpg';
+
+const heroes = {
+    chuck: { 
+        name: 'Чак', color: '#f5c518', img: images.heroChuck,
+        desc: '⚡ Ускорение в полёте'
+    },
+    bomb: { 
+        name: 'Бомб', color: '#2a2a2a', img: images.heroBomb,
+        desc: '💥 Взрыв при активации'
+    },
+    red: { 
+        name: 'Ред', color: '#dc2626', img: images.heroRed,
+        desc: '🔊 Боевой клич — удар волной'
+    }
+};
+
+// ============================================
+// АНИМАЦИЯ ЗАГРУЗКИ
+// ============================================
+function startMenuAnimation() {
+    const bar = document.getElementById('loading-bar');
+    const redBird = document.getElementById('flying-red');
+    const loadingText = document.getElementById('loading-text');
+
+    const messages = [
+        'Подготовка к уроку...',
+        'Загрузка вопросов...',
+        'Готовим рогатку...',
+        'Будим свиней...',
+        'Поехали! 🚀'
+    ];
+
+    let progress = 0;
+
+    const interval = setInterval(() => {
+        progress += Math.random() * 2.5 + 0.8;
+        if (progress > 100) progress = 100;
+
+        const p = Math.floor(progress);
+
+        // Двигаем шкалу
+        bar.style.width = p + '%';
+
+        // Рэд летит вдоль шкалы — его left = прогресс%
+        redBird.style.left = p + '%';
+
+        // Меняем текст
+        const msgIdx = Math.min(Math.floor((p / 100) * messages.length), messages.length - 1);
+        loadingText.textContent = messages[msgIdx];
+
+        if (progress >= 100) {
+            clearInterval(interval);
+            // Небольшая пауза и автопереход на выбор героя
+            setTimeout(() => {
+                document.getElementById('main-menu').style.display = 'none';
+                showHeroSelect();
+            }, 600);
+        }
+    }, 55);
+}
+
+window.addEventListener('load', startMenuAnimation);
+
+
+let howToCaller = 'hero-select'; // откуда открыли правила
+
+function showHowTo() {
+    // Определяем кто сейчас виден
+    if (document.getElementById('hero-select').style.display === 'flex') {
+        howToCaller = 'hero-select';
+        document.getElementById('hero-select').style.display = 'none';
+    } else {
+        howToCaller = 'main-menu';
+        document.getElementById('main-menu').style.display = 'none';
+    }
+    document.getElementById('how-to-screen').style.display = 'flex';
+}
+
+function hideHowTo() {
+    document.getElementById('how-to-screen').style.display = 'none';
+    if (howToCaller === 'hero-select') {
+        showHeroSelect();
+    } else {
+        document.getElementById('main-menu').style.display = 'flex';
+    }
+}
+
+function showHeroSelect() {
+    // Прячем всё кроме hero-select
+    document.getElementById('main-menu').style.display = 'none';
+    document.getElementById('how-to-screen').style.display = 'none';
+    document.getElementById('hero-select').style.display = 'flex';
+
+    const container = document.getElementById('heroes-container');
+    container.innerHTML = '';
+    Object.keys(heroes).forEach(id => {
+        const h = heroes[id];
+        const card = document.createElement('div');
+        card.className = 'hero-card-new glass' + (id === currentHero ? ' selected' : '');
+        card.innerHTML = `<img src="${h.img.src}" alt="${h.name}"><div class="hname">${h.name}</div><div class="hdesc">${h.desc}</div>`;
+        card.onclick = () => {
+            document.querySelectorAll('.hero-card-new').forEach(c => c.classList.remove('selected'));
+            card.classList.add('selected');
+            currentHero = id;
+            setTimeout(() => startGame(), 280);
+        };
+        container.appendChild(card);
+    });
+}
+
+function backToMenu() {
+    ['hero-select','how-to-screen','final-screen','game-ui','question-progress-wrapper'].forEach(id => {
+        document.getElementById(id).style.display = 'none';
+    });
+    // Сбрасываем шкалу загрузки
+    const bar = document.getElementById('loading-bar');
+    const redBird = document.getElementById('flying-red');
+    const loadingText = document.getElementById('loading-text');
+    if (bar) bar.style.width = '0%';
+    if (redBird) redBird.style.left = '0%';
+    if (loadingText) loadingText.textContent = 'Подготовка к уроку...';
+
+    document.getElementById('main-menu').style.display = 'flex';
+    gameState = 'MENU';
+    clearInterval(questionTimerInterval);
+    // Перезапускаем анимацию загрузки
+    startMenuAnimation();
+}
+
+function restartGame() {
+    document.getElementById('final-screen').style.display = 'none';
+    showHeroSelect();
+}
+
+
+// ============================================
+// ИГРА И ФУНКЦИЯ УРОНА (ЕДИНАЯ ДЛЯ ВСЕХ)
+// ============================================
+function applyDamage(t) {
+    if (!t.active) return;
+    t.hit = true;
+    t.flashTimer = 8;
+
+    if (t.type === 'enemy') {
+        t.hp--; 
+        if (t.hp <= 0) {
+            t.hp = -1;
+            score += 500;
+            playSound('kill_enemy');
+            floatingTexts.push({ x: t.x + t.w/2, y: t.y, text: '+500', life: 1.0, color: '#ff4444' });
+            createExplosion(t.x + t.w/2, t.y + t.h/2, t.type);
+            createExplosion(t.x + t.w/2, t.y + t.h/2, t.type);
+            setTimeout(() => { t.active = false; }, 350);
+        } else {
+            score += 100;
+            playSound('hit_enemy');
+            floatingTexts.push({ x: t.x + t.w/2, y: t.y, text: '+100', life: 1.0, color: '#ffaa00' });
+            createExplosion(t.x + t.w/2, t.y + t.h/2, t.type);
+        }
+    } else {
+        t.active = false;
+        score += 50;
+        playSound('hit_block');
+        floatingTexts.push({ x: t.x + t.w/2, y: t.y, text: '+50', life: 1.0, color: '#ffe234' });
+        onBlockDestroyed(t);
+    }
+    
+    document.getElementById('score-text').textContent = score;
+}
+
+function startGame() {
+    document.getElementById('hero-select').style.display = 'none';
+    document.getElementById('game-ui').style.display = 'flex';
+    document.getElementById('question-progress-wrapper').style.display = 'block';
+    score = 0; questionIndex = 0; correctAnswers = 0;
+    document.getElementById('score-text').textContent = score;
+    fragments = []; wiggleTime = 0; glowBlock = null; glowTimer = 0;
+    windTrail = []; floatingTexts = [];
+    updateQuestionProgress();
+    buildLevel(); askQuestion();
+}
+
+
+function buildLevel() {
+    targets = []; particles = [];
+    const size = 85;
+    const eSize = 74;
+    const rightEdge = canvas.width - 60;
+
+    // Разные схемы построек в зависимости от номера вопроса
+    const scheme = questionIndex % 6;
+
+    function addBlock(c, r) {
+        // r=1 → нижний ряд (на земле), r=2 → второй снизу и т.д.
+        targets.push({ x: c, y: GROUND_Y - r * size, w: size, h: size, vx: 0, vy: 0, active: true, type: 'block' });
+    }
+    function addEnemy(cx, topY) {
+        // topY — верхняя граница верхнего блока, враг сидит прямо на нём
+        targets.push({ x: cx + (size - eSize) / 2, y: topY - eSize, w: eSize, h: eSize, vx: 0, vy: 0, active: true, type: 'enemy', hp: 2 });
+    }
+
+    if (scheme === 0) {
+        // Ступеньки: 1, 2, 3 блока
+        const x0 = rightEdge - size * 5;
+        for (let r = 1; r <= 1; r++) addBlock(x0, r);
+        addEnemy(x0, GROUND_Y - size);
+
+        const x1 = x0 + size + 10;
+        for (let r = 1; r <= 2; r++) addBlock(x1, r);
+        addEnemy(x1, GROUND_Y - size * 2);
+
+        const x2 = x1 + size + 10;
+        for (let r = 1; r <= 3; r++) addBlock(x2, r);
+        addEnemy(x2, GROUND_Y - size * 3);
+
+    } else if (scheme === 1) {
+        // Высокая башня + маленький домик рядом
+        const x0 = rightEdge - size * 4;
+        for (let r = 1; r <= 4; r++) addBlock(x0, r);
+        addEnemy(x0, GROUND_Y - size * 4);
+
+        const x1 = x0 + size * 2;
+        for (let r = 1; r <= 2; r++) addBlock(x1, r);
+        addEnemy(x1, GROUND_Y - size * 2);
+
+    } else if (scheme === 2) {
+        // Пирамида: 3, 2, 1
+        const x0 = rightEdge - size * 4;
+        for (let r = 1; r <= 3; r++) addBlock(x0, r);
+        addEnemy(x0, GROUND_Y - size * 3);
+
+        const x1 = x0 + size + 5;
+        for (let r = 1; r <= 2; r++) addBlock(x1, r);
+        addEnemy(x1, GROUND_Y - size * 2);
+
+        const x2 = x1 + size + 5;
+        addBlock(x2, 1);
+        addEnemy(x2, GROUND_Y - size);
+
+    } else if (scheme === 3) {
+        // Три одинаковые башни
+        const x0 = rightEdge - size * 5;
+        for (let r = 1; r <= 3; r++) addBlock(x0, r);
+        addEnemy(x0, GROUND_Y - size * 3);
+
+        const x1 = x0 + size * 2;
+        for (let r = 1; r <= 3; r++) addBlock(x1, r);
+        addEnemy(x1, GROUND_Y - size * 3);
+
+        const x2 = x1 + size * 2;
+        for (let r = 1; r <= 3; r++) addBlock(x2, r);
+        addEnemy(x2, GROUND_Y - size * 3);
+
+    } else if (scheme === 4) {
+        // Обратная пирамида: 1, 2, 3
+        const x0 = rightEdge - size * 4;
+        addBlock(x0, 1);
+        addEnemy(x0, GROUND_Y - size);
+
+        const x1 = x0 + size + 5;
+        for (let r = 1; r <= 2; r++) addBlock(x1, r);
+        addEnemy(x1, GROUND_Y - size * 2);
+
+        const x2 = x1 + size + 5;
+        for (let r = 1; r <= 3; r++) addBlock(x2, r);
+        addEnemy(x2, GROUND_Y - size * 3);
+
+    } else {
+        // Замок: две высокие башни и стена между ними
+        const x0 = rightEdge - size * 5;
+        for (let r = 1; r <= 4; r++) addBlock(x0, r);
+        addEnemy(x0, GROUND_Y - size * 4);
+
+        const x1 = x0 + size;
+        for (let r = 1; r <= 2; r++) addBlock(x1, r);
+        addEnemy(x1, GROUND_Y - size * 2);
+
+        const x2 = x1 + size;
+        for (let r = 1; r <= 4; r++) addBlock(x2, r);
+        addEnemy(x2, GROUND_Y - size * 4);
+    }
+}
+
+function createExplosion(x, y, type) {
+    let baseColor = type === 'enemy' ? '#4CAF50' : '#8B4513'; 
+    let numParticles = Math.floor(Math.random() * 8) + 15;
+    for (let i = 0; i < numParticles; i++) particles.push({ x: x, y: y, vx: (Math.random() - 0.5) * 15, vy: (Math.random() - 0.5) * 15 - 5, size: Math.random() * 8 + 4, color: baseColor, life: 1.0 });
+}
+
+function updateQuestionProgress() {
+    const total = QUESTIONS.length;
+    const pct = total > 0 ? (questionIndex / total) * 100 : 0;
+    document.getElementById('question-progress-fill').style.width = pct + '%';
+    document.getElementById('question-progress-label').textContent = `Вопрос ${questionIndex} из ${total}`;
+    document.getElementById('q-counter-box').textContent = `❓ ${questionIndex} / ${total}`;
+}
+
+function askQuestion() {
+    // Все вопросы закончились — показываем финал
+    if (questionIndex >= QUESTIONS.length) { showFinalScreen(); return; }
+
+    gameState = 'QUESTION'; bird.visible = false; isWrongAnswer = false;
+    const q = QUESTIONS[questionIndex];
+    const modal = document.getElementById('question-modal');
+    const container = document.getElementById('answers-container');
+    container.innerHTML = '';
+    document.getElementById('q-text').textContent = q.text;
+
+    // Перемешиваем варианты
+    const opts = [...q.options].sort(() => Math.random() - 0.5);
+    opts.forEach(opt => {
+        let btn = document.createElement('button'); btn.className = 'answer-btn'; btn.textContent = opt;
+        btn.onclick = () => {
+            clearInterval(questionTimerInterval);
+            const correct = opt === q.answer;
+            if (correct) {
+                playSound('correct');
+                btn.style.background = 'linear-gradient(180deg,#80ee44,#3aaa00)'; btn.style.borderColor = '#1a6600';
+                btn.style.boxShadow = '0 4px 0 #0d4400'; isWrongAnswer = false; correctAnswers++;
+            } else {
+                playSound('wrong');
+                btn.style.background = 'linear-gradient(180deg,#ff6b35,#d42000)'; btn.style.borderColor = '#8b0000';
+                btn.style.boxShadow = '0 4px 0 #5a0000'; isWrongAnswer = true;
+            }
+            questionIndex++;
+            updateQuestionProgress();
+            setTimeout(() => { modal.classList.remove('show'); prepareSling(); }, 600);
+        };
+        container.appendChild(btn);
+    });
+    modal.classList.add('show'); startQuestionTimer();
+}
+
+function showFinalScreen() {
+    gameState = 'MENU';
+    clearInterval(questionTimerInterval);
+    const total = QUESTIONS.length;
+    const pct = Math.round((correctAnswers / total) * 100);
+    let stars = pct >= 80 ? 3 : pct >= 50 ? 2 : 1;
+
+    document.getElementById('final-score').textContent = score;
+    document.getElementById('final-correct').textContent = correctAnswers;
+    document.getElementById('final-total').textContent = total;
+    document.getElementById('final-pct').textContent = pct + '%';
+
+    ['star1','star2','star3'].forEach(id => document.getElementById(id).classList.remove('show'));
+    document.getElementById('final-screen').style.display = 'block';
+    playSound('win');
+    setTimeout(() => document.getElementById('star1').classList.add('show'), 300);
+    if (stars >= 2) setTimeout(() => document.getElementById('star2').classList.add('show'), 700);
+    if (stars >= 3) setTimeout(() => document.getElementById('star3').classList.add('show'), 1100);
+}
+
+function startQuestionTimer() {
+    // Таймер отключён — времени нет
+}
+
+function prepareSling() {
+    gameState = 'AIMING'; bird.x = slingPos.x; bird.y = slingPos.y; bird.vx = 0; bird.vy = 0; bird.visible = true; bird.abilityUsed = false;
+}
+
+// ============================================
+// УПРАВЛЕНИЕ И СПОСОБНОСТИ
+// ============================================
+canvas.addEventListener('mousedown', () => { 
+    if(gameState === 'AIMING') mouse.isDown = true; 
+    else if (gameState === 'FLYING' && !bird.abilityUsed && !isWrongAnswer) activateAbility();
+});
+
+canvas.addEventListener('mousemove', e => {
+    if(mouse.isDown && gameState === 'AIMING') {
+        let dx = e.clientX - slingPos.x; let dy = e.clientY - slingPos.y;
+        let dist = Math.hypot(dx, dy); let maxPull = 150;
+        if(dist > maxPull) { let angle = Math.atan2(dy, dx); mouse.x = slingPos.x + Math.cos(angle) * maxPull; mouse.y = slingPos.y + Math.sin(angle) * maxPull; } 
+        else { mouse.x = e.clientX; mouse.y = e.clientY; }
+        bird.x = mouse.x; bird.y = mouse.y;
+        // Скрип рогатки — не чаще раза в 80мс
+        if (!window._lastSlingSound || Date.now() - window._lastSlingSound > 80) {
+            playSound('sling_pull'); window._lastSlingSound = Date.now();
+        }
+    }
+});
+
+canvas.addEventListener('mouseup', () => {
+    if(mouse.isDown && gameState === 'AIMING') {
+        mouse.isDown = false; gameState = 'FLYING'; bird.hitTargets = []; 
+        playSound('launch');
+        let powerMultiplier = isWrongAnswer ? 0.08 : 0.28; 
+        bird.vx = (slingPos.x - bird.x) * powerMultiplier; bird.vy = (slingPos.y - bird.y) * powerMultiplier;
+    }
+});
+
+function activateAbility() {
+    bird.abilityUsed = true;
+    playSound('ability');
+
+    if (currentHero === 'chuck') {
+        // ⚡ Чак: резкое ускорение в направлении полёта
+        let angle = Math.atan2(bird.vy, bird.vx);
+        let boost = 22;
+        bird.vx = Math.cos(angle) * boost;
+        bird.vy = Math.sin(angle) * boost;
+        // Жёлтые искры
+        for(let i=0; i<25; i++) particles.push({
+            x: bird.x, y: bird.y,
+            vx: -Math.cos(angle)*8 + (Math.random()-0.5)*6,
+            vy: -Math.sin(angle)*8 + (Math.random()-0.5)*6,
+            size: Math.random()*8+3, color: i%2===0 ? '#ffe234' : '#fff', life: 1.0
+        });
+
+    } else if (currentHero === 'bomb') {
+        // 💥 Бомб: взрыв — наносит урон в большом радиусе
+        const RADIUS = 180;
+        for(let i=0; i<50; i++) particles.push({
+            x: bird.x, y: bird.y,
+            vx: (Math.random()-0.5)*25, vy: (Math.random()-0.5)*25 - 5,
+            size: Math.random()*14+4,
+            color: ['#ff6a00','#ff2200','#ffcc00','#fff','#333'][Math.floor(Math.random()*5)],
+            life: 1.0
+        });
+        targets.forEach(t => {
+            if(!t.active) return;
+            let dx = (t.x + t.w/2) - bird.x, dy = (t.y + t.h/2) - bird.y;
+            let dist = Math.hypot(dx, dy);
+            if(dist < RADIUS) {
+                let force = (1 - dist/RADIUS) * 25;
+                t.vx += (dx/dist) * force;
+                t.vy += (dy/dist) * force - 8;
+                applyDamage(t);
+            }
+        });
+        bird.vx = 0; bird.vy = 0;
+
+    } else if (currentHero === 'red') {
+        // 🔊 Ред: боевой клич — ударная волна прямо перед собой
+        const RADIUS = 130;
+        for(let i=0; i<30; i++) {
+            let a = (i/30)*Math.PI*2;
+            particles.push({
+                x: bird.x, y: bird.y,
+                vx: Math.cos(a)*10, vy: Math.sin(a)*10,
+                size: Math.random()*6+3, color: '#ff4444', life: 0.8
+            });
+        }
+        targets.forEach(t => {
+            if(!t.active) return;
+            let dx = (t.x + t.w/2) - bird.x, dy = (t.y + t.h/2) - bird.y;
+            let dist = Math.hypot(dx, dy);
+            if(dist < RADIUS && dx > 0) { // только впереди
+                t.vx += (dx/dist) * 15;
+                t.vy += (dy/dist) * 15 - 5;
+                applyDamage(t);
+            }
+        });
+    }
+}
+
+// ============================================
+// МЕХАНИКИ ИЗ MGMP: ТРЯСКА, СВЕЧЕНИЕ, ОСКОЛКИ, ОСЕДАНИЕ
+// ============================================
+
+// Оседание колонки — блоки над выбитым падают вниз
+function collapseColumn(hitBlock) {
+    const cx = hitBlock.x + hitBlock.w / 2;
+    const col = targets.filter(b => b.active && b.type === 'block' && Math.abs((b.x + b.w/2) - cx) < hitBlock.w * 0.5);
+    col.sort((a, b) => b.y - a.y); // от нижних к верхним
+    let currentY = GROUND_Y;
+    col.forEach(b => {
+        currentY -= b.h;
+        b.y = currentY;
+        b.vy = 0; b.vx = 0;
+        // Сдвигаем врагов сверху этого блока
+        targets.filter(e => e.active && e.type === 'enemy').forEach(e => {
+            let eCX = e.x + e.w/2;
+            if(eCX > b.x && eCX < b.x + b.w && Math.abs(e.y + e.h - b.y) < 10) {
+                e.y = b.y - e.h;
+            }
+        });
+    });
+}
+
+// Осколки — ящик разлетается на 2 части
+function spawnFragments(block) {
+    const halfH = block.h / 2;
+    fragments.push({
+        x: block.x, y: block.y,
+        w: block.w, h: halfH,
+        vx: -120 + (Math.random()-0.5)*60,
+        vy: -300 + (Math.random()-0.5)*80,
+        rot: 0, rotV: (Math.random()-0.5)*6,
+        life: 1.0
+    });
+    fragments.push({
+        x: block.x, y: block.y + halfH,
+        w: block.w, h: halfH,
+        vx: 120 + (Math.random()-0.5)*60,
+        vy: -200 + (Math.random()-0.5)*80,
+        rot: 0, rotV: (Math.random()-0.5)*6,
+        life: 1.0
+    });
+}
+
+// Вызывается при уничтожении блока
+function onBlockDestroyed(block) {
+    wiggleTime = 0.35;
+    glowBlock = { x: block.x, y: block.y, w: block.w, h: block.h };
+    glowTimer = 0.4;
+    spawnFragments(block);
+    collapseColumn(block);
+}
+
+// ============================================
+// ФИЗИКА УРОНА И ОТРИСОВКА
+// ============================================
+function update() {
+    if(gameState === 'FLYING') {
+        bird.vx *= 0.998; bird.vy += GRAVITY; bird.x += bird.vx; bird.y += bird.vy;
+        if(bird.y + bird.radius > GROUND_Y || bird.x > canvas.width || Math.abs(bird.vx) < 0.1) {
+            if(bird.y + bird.radius > GROUND_Y) bird.y = GROUND_Y - bird.radius;
+            gameState = 'WAITING'; setTimeout(() => { if(!checkWin()) askQuestion(); }, 1500);
+        }
+
+        // Урон от прямого попадания птицей
+        targets.forEach(t => {
+            if(t.active && bird.x + bird.radius > t.x && bird.x - bird.radius < t.x + t.w && bird.y + bird.radius > t.y && bird.y - bird.radius < t.y + t.h) {
+                if (!bird.hitTargets.includes(t)) {
+                    bird.hitTargets.push(t); 
+                    t.vx = bird.vx * 0.5; t.vy = bird.vy * 0.5 - 2; 
+                    applyDamage(t);
+                    bird.vx *= 0.8; bird.vy *= 0.8; 
+                }
+            }
+        });
+    }
+
+    // Физика объектов и УРОН ОТ ПАДЕНИЯ
+    targets.forEach(t => {
+        if(!t.active) return;
+        if (t.vx) { t.x += t.vx; t.vx *= 0.92; if (Math.abs(t.vx) < 0.1) t.vx = 0; }
+
+        // Границы экрана — не даём вылетать за края
+        if (t.x < 0) { t.x = 0; t.vx = Math.abs(t.vx) * 0.4; }
+        if (t.x + t.w > canvas.width) { t.x = canvas.width - t.w; t.vx = -Math.abs(t.vx) * 0.4; }
+
+        let onGround = t.y + t.h >= GROUND_Y - 1;
+        let tCX = t.x + t.w / 2;
+        let support = targets.find(s =>
+            s.active && s !== t &&
+            tCX > s.x && tCX < s.x + s.w &&
+            Math.abs((t.y + t.h) - s.y) < 6
+        );
+
+        if(!onGround && !support) { 
+            t.vy += GRAVITY; 
+        } else {
+            t.vy = 0;
+            if(!onGround && support) t.y = support.y - t.h;
+        }
+        
+        t.y += t.vy;
+        
+        if(t.y + t.h > GROUND_Y) { 
+            t.y = GROUND_Y - t.h; t.vy = 0; t.vx *= 0.6; 
+        }
+    });
+    
+    for (let i = particles.length - 1; i >= 0; i--) {
+        let p = particles[i]; p.x += p.vx; p.y += p.vy; p.vy += GRAVITY * 0.5; p.life -= 0.02;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Физика осколков ящиков
+    for (let i = fragments.length - 1; i >= 0; i--) {
+        let f = fragments[i];
+        f.vy += GRAVITY * 1.5;
+        f.x += f.vx * 0.016;
+        f.y += f.vy * 0.016;
+        f.rot += f.rotV;
+        f.life -= 0.012;
+        if (f.y + f.h > GROUND_Y) { f.y = GROUND_Y - f.h; f.vy *= -0.25; f.vx *= 0.5; }
+        if (f.life <= 0) fragments.splice(i, 1);
+    }
+
+    // Таймеры тряски и свечения
+    if (wiggleTime > 0) wiggleTime -= 0.016;
+    if (glowTimer > 0) { glowTimer -= 0.016; if (glowTimer <= 0) glowBlock = null; }
+
+    // Ветровой след
+    if (gameState === 'FLYING') {
+        windTrail.push({ x: bird.x, y: bird.y, life: 1.0, r: bird.radius });
+    }
+    for (let i = windTrail.length - 1; i >= 0; i--) {
+        windTrail[i].life -= 0.055;
+        if (windTrail[i].life <= 0) windTrail.splice(i, 1);
+    }
+
+    // Всплывающие очки
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        floatingTexts[i].y -= 1.2;
+        floatingTexts[i].life -= 0.022;
+        if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    if(gameState === 'FLYING' || gameState === 'WAITING') checkWin();
+}
+
+function checkWin() {
+    const enemiesAlive = targets.some(t => t.active && t.type === 'enemy');
+    const enemiesExist = targets.some(t => t.type === 'enemy');
+
+    if (!enemiesAlive && enemiesExist && gameState !== 'LEVEL_COMPLETE') {
+        gameState = 'LEVEL_COMPLETE';
+        setTimeout(() => {
+            if (questionIndex >= QUESTIONS.length) {
+                showFinalScreen();
+            } else {
+                gameState = 'WAITING';
+                buildLevel();
+                askQuestion();
+            }
+        }, 1200);
+        return true;
+    }
+    return false;
+}
+
+function drawBackground() {
+    const w = canvas.width, h = canvas.height;
+    if (images.bg1.complete && images.bg1.naturalWidth > 0) {
+        ctx.drawImage(images.bg1, 0, 0, w, h);
+    } else {
+        let grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, '#1a0a3a');
+        grad.addColorStop(1, '#0a1a2a');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+    }
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawBackground();
+    
+    // Точки крепления — верхние концы вилки спрайта
+    // Спрайт 140×200, origin: (slingPos.x-70, slingPos.y-10)
+    // Левый рог: ~25% ширины, ~18% высоты от верха спрайта
+    // Правый рог: ~75% ширины, ~15% высоты
+    const forkL = { x: slingPos.x - 70 + 140*0.35, y: slingPos.y - 10 + 200*0.17 };
+    const forkR = { x: slingPos.x - 70 + 140*0.30, y: slingPos.y - 10 + 200*0.32 };
+
+    // Задняя резинка — идёт к НИЗУ птицы (птица лежит НА резинке)
+    if(gameState === 'AIMING') {
+        const bx = bird.x, by = bird.y + bird.radius * 0.7;
+        ctx.beginPath();
+        ctx.moveTo(forkL.x, forkL.y);
+        ctx.lineTo(bx, by);
+        ctx.strokeStyle = '#5a2d00'; ctx.lineWidth = 8;
+        ctx.lineCap = 'round'; ctx.stroke();
+    }
+
+    if(images.slingshot.complete) ctx.drawImage(images.slingshot, slingPos.x - 70, slingPos.y - 10, 140, 200);
+
+    // Смещение для тряски башни
+    const wiggle = wiggleTime > 0 ? Math.sin(Date.now() / 35) * 3 : 0;
+
+    targets.forEach(t => {
+        if(!t.active) return;
+        const drawX = t.x + (t.type === 'block' ? wiggle : 0);
+
+        if(t.type === 'enemy') {
+            let img;
+            if (t.hp >= 2)       img = images.enemyFull;
+            else if (t.hp === 1) img = images.enemyHit;
+            else                 img = images.enemyLast;
+
+            if(img.complete) {
+                if (t.flashTimer && t.flashTimer > 0) {
+                    ctx.save();
+                    ctx.globalAlpha = t.flashTimer / 8;
+                    ctx.filter = 'brightness(3) saturate(0)';
+                    ctx.drawImage(img, drawX, t.y, t.w, t.h);
+                    ctx.restore();
+                    t.flashTimer--;
+                }
+                ctx.drawImage(img, drawX, t.y, t.w, t.h);
+            }
+        }
+        else if(images.crate.complete) {
+            // Золотое свечение на подбитом блоке
+            const isGlow = glowBlock && glowTimer > 0 &&
+                Math.abs(glowBlock.x - t.x) < 2 && Math.abs(glowBlock.y - t.y) < 2;
+            if (isGlow) {
+                ctx.save();
+                ctx.shadowColor = 'rgba(255, 200, 80, 1)';
+                ctx.shadowBlur = 40;
+                ctx.drawImage(images.crate, drawX, t.y, t.w, t.h);
+                ctx.restore();
+            } else {
+                ctx.drawImage(images.crate, drawX, t.y, t.w, t.h);
+            }
+        }
+    });
+
+    // Рисуем осколки ящиков
+    fragments.forEach(f => {
+        if(!images.crate.complete) return;
+        ctx.save();
+        ctx.globalAlpha = Math.min(f.life * 2, 1);
+        ctx.translate(f.x + f.w/2, f.y + f.h/2);
+        ctx.rotate(f.rot);
+        // Рисуем половину текстуры ящика
+        ctx.drawImage(images.crate, 0, 0, images.crate.naturalWidth, images.crate.naturalHeight / 2,
+            -f.w/2, -f.h/2, f.w, f.h);
+        ctx.restore();
+    });
+
+    particles.forEach(p => { ctx.globalAlpha = p.life; ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size); }); ctx.globalAlpha = 1.0;
+
+    // Ветровой след (рисуем ДО птицы)
+    windTrail.forEach((t, i) => {
+        const alpha = t.life * 0.35;
+        const radius = t.r * t.life * 0.8;
+        const grad = ctx.createRadialGradient(t.x, t.y, 0, t.x, t.y, radius);
+        grad.addColorStop(0, `rgba(255,255,255,${alpha})`);
+        grad.addColorStop(0.4, `rgba(180,230,255,${alpha * 0.6})`);
+        grad.addColorStop(1, `rgba(150,210,255,0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(t.x, t.y, radius, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1.0;
+
+    if(mouse.isDown && gameState === 'AIMING') {
+        let simX = bird.x; let simY = bird.y; let power = isWrongAnswer ? 0.08 : 0.28; 
+        let simVx = (slingPos.x - bird.x) * power; let simVy = (slingPos.y - bird.y) * power;
+        ctx.fillStyle = 'rgba(0, 255, 255, 0.6)';
+        for (let i = 0; i < 40; i++) {
+            simVy += GRAVITY; simX += simVx; simY += simVy;
+            if (i % 4 === 0 && simY < GROUND_Y) { ctx.beginPath(); ctx.arc(simX, simY, 4, 0, Math.PI * 2); ctx.fill(); }
+        }
+    }
+
+    if(bird.visible) {
+        ctx.save(); ctx.beginPath(); ctx.arc(bird.x, bird.y, bird.radius, 0, Math.PI*2); ctx.clip();
+        if(heroes[currentHero].img.complete) ctx.drawImage(heroes[currentHero].img, bird.x - bird.radius, bird.y - bird.radius, bird.radius*2, bird.radius*2);
+        ctx.restore();
+    }
+
+    // Передняя резинка (перед птицей) — рисуется ПОСЛЕ птицы
+    if(gameState === 'AIMING') {
+        const bx = bird.x, by = bird.y + bird.radius * 0.7;
+        ctx.beginPath();
+        ctx.moveTo(forkR.x, forkR.y);
+        ctx.lineTo(bx, by);
+        ctx.strokeStyle = '#5a2d00'; ctx.lineWidth = 8;
+        ctx.lineCap = 'round'; ctx.stroke();
+    }
+
+    // Всплывающие очки
+    floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = ft.life;
+        ctx.font = `bold ${Math.round(28 + (1 - ft.life) * 10)}px 'Segoe UI', sans-serif`;
+        ctx.fillStyle = ft.color;
+        ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+        ctx.lineWidth = 4;
+        ctx.textAlign = 'center';
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    });
+}
+
+function loop() { update(); draw(); requestAnimationFrame(loop); }
+images.slingshot.onload = loop;
+</script>
+
+</body>
+</html>
